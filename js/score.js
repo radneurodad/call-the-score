@@ -120,6 +120,14 @@
         ex: S.dbl ? `Tiebreak serving goes 1, then 2, 2, 2… in the same order as the games: one player from each team in turn. Next up: ${nm(sp)}.`
           : `Tiebreak serving goes 1, then 2, 2, 2… The first server serves one point, then players take turns serving two each. Next up: ${nm(sp)}.` };
     }
+    // Do the players change ends now? why: 'game' (games played this set), 'set' (games in the finished set), 'tb' (tiebreak points)
+    function qEnds(sw, why, n) {
+      let ex;
+      if (why === 'game') ex = `Players switch ends after the 1st, 3rd, 5th… game of each set (odd numbers). ${n} game${n === 1 ? ' has' : 's have'} been played in this set, ${sw ? 'an odd number, so switch' : 'an even number, so stay'}.`;
+      else if (why === 'set') ex = `At the end of a set, switch ends if the set had an odd number of games. That set had ${n} games, so ${sw ? 'switch' : 'stay'}. Then count again from the first game of the next set.`;
+      else ex = `In a tiebreak, players switch ends every 6 points (after 6, 12, 18…). ${n} point${n === 1 ? ' has' : 's have'} been played, so ${sw ? 'switch' : 'stay'}.`;
+      return { kind: 'ends', prompt: 'Do the players switch ends now?', ans: sw ? 'Switch ends' : 'Stay on this end', o: ['Switch ends', 'Stay on this end'], ex };
+    }
     function qSet(w, a, b, kind) {
       const ans = a + '–' + b;
       return { kind: 'set', prompt: `Call the final ${kind} score. Say the winner's score first.`, ans, o: opts(ans, [b + '–' + a, a + '–' + (b + 1), (a + 1) + '–' + b, b > 0 ? a + '–' + (b - 1) : '']),
@@ -176,14 +184,16 @@
         const call = qCall({ tb: false, s, w, sp, prev, decided: won });
         if (!won) { S.qs = [call]; return `Point to ${team(w)}.`; }
         S.games[w]++; S.pts = [0, 0]; S.gs = 1 - S.gs; S.rot++;
-        const g = S.games, t = tieAt(), sw = (g[0] + g[1]) % 2 ? ' Switch ends!' : '', gm = `Game, ${team(w)}!`;
-        let m;
-        if (S.decider || (g[w] >= R.setTo && g[w] - g[l] >= 2)) { m = setWon(w, gm); if (!S.over) m += sw; }
+        const g = S.games, t = tieAt(), tot = g[0] + g[1], gm = `Game, ${team(w)}!`;
+        let m, ends;
+        if (S.decider || (g[w] >= R.setTo && g[w] - g[l] >= 2)) { m = setWon(w, gm); ends = qEnds(tot % 2 === 1, 'set', tot); }
         else if (g[0] === t && g[1] === t) {
-          if (R.dec === 'tb') { S.qs = [qGames(`${t}–all! `)]; S.mode = 'tb'; S.tbFirst = S.gs; S.tbRot = S.rot; m = `${gm} It's ${t}–all, so it's tiebreak time (first to 7).${sw}`; }
-          else { S.decider = true; S.qs = [qGames(`${t}–all! `)]; m = `${gm} It's ${t}–all. Whoever wins the next game wins the set!${sw}`; }
-        } else { S.qs = [qGames('')]; m = gm + sw; }
+          if (R.dec === 'tb') { S.qs = [qGames(`${t}–all! `)]; S.mode = 'tb'; S.tbFirst = S.gs; S.tbRot = S.rot; m = `${gm} It's ${t}–all, so it's tiebreak time (first to 7).`; }
+          else { S.decider = true; S.qs = [qGames(`${t}–all! `)]; m = `${gm} It's ${t}–all. Whoever wins the next game wins the set!`; }
+          ends = qEnds(tot % 2 === 1, 'game', tot);
+        } else { S.qs = [qGames('')]; m = gm; ends = qEnds(tot % 2 === 1, 'game', tot); }
         S.qs.unshift(call);
+        if (!S.over) S.qs.push(ends);
         return m;
       }
       const a = S.pts[w], b = S.pts[l], decided = a >= tbTo() && a - b >= R.tbBy;
@@ -192,7 +202,9 @@
         let m;
         if (S.mode === 'tb') {
           const tb = S.pts.slice(); S.games[w]++; S.gs = 1 - S.tbFirst; S.rot = S.tbRot + 1;
-          m = setWon(w, `${tWins(w)} the tiebreak ${a}–${b}!`, tb); if (!S.over) m += ' Switch ends!';
+          const tot = S.games[0] + S.games[1];
+          m = setWon(w, `${tWins(w)} the tiebreak ${a}–${b}!`, tb);
+          if (!S.over) S.qs.push(qEnds(tot % 2 === 1, 'set', tot));
         } else {
           S.sets.push({ g: S.pts.slice(), mtb: 1 }); S.setsWon[w]++; S.over = true; S.qs = [qSet(w, a, b, 'tiebreak')];
           m = `${tWins(w)} the tiebreak ${a}–${b} and the match!`;
@@ -201,7 +213,8 @@
         return m;
       }
       const n = a + b; S.qs = [call]; if (n % 2 === 1) S.qs.push(qServe());
-      return `Point to ${team(w)}.${n % 6 === 0 ? ' Switch ends!' : ''}`;
+      S.qs.push(qEnds(n % 6 === 0, 'tb', n));
+      return `Point to ${team(w)}.`;
     }
 
     // Puts the match at a chosen situation. sc: { sets:'0-0'|'1-0'|'0-1'|'1-1', mode:'game'|'tb'|'mtb', games:[her, opp],
