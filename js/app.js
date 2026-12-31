@@ -5,7 +5,7 @@
   const LS = 'cts3d-v1';
   const CAP = !!window.__CTS_CAPTURE, FAST = !!window.__CTS_FAST;
   const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const DEF = { match: 'singles', names: ['You', 'Mia', 'Sam', 'Leo'], herSide: 'deuce', preset: 'atl12', theme: 'network', surface: 'hard', racket: '#e8f53b', cam: 'fp', speed: 1, quality: 'high', sfx: true, crowd: true, voice: true, hide: true };
+  const DEF = { match: 'singles', names: ['You', 'Mia', 'Sam', 'Leo'], herSide: 'deuce', preset: 'atl12', theme: 'network', surface: 'hard', racket: '#e8f53b', cam: 'fp', speed: 1, quality: 'high', sfx: true, crowd: true, voice: true, easy: false };
   let set = Object.assign({}, DEF), stats = { stars: 0, streak: 0, best: 0 };
   let S = null, A = null;
   let phase = 'title', sim = null, playT = 0, evIdx = 0, endHold = 0, disp = null, maskGames = false, banner = null;
@@ -15,7 +15,7 @@
   function load() {
     try {
       const d = JSON.parse(localStorage.getItem(LS) || 'null');
-      if (d) { set = Object.assign({}, DEF, d.set || {}); stats = Object.assign(stats, d.stats || {}); if (d.S && !d.S.over) { S = d.S; disp = d.disp || null; maskGames = !!d.maskGames; } }
+      if (d) { set = Object.assign({}, DEF, d.set || {}); if (d.set && d.set.easy === undefined && d.set.hide === false) set.easy = true; stats = Object.assign(stats, d.stats || {}); if (d.S && !d.S.over) { S = d.S; disp = d.disp || null; maskGames = !!d.maskGames; } }
     } catch (e) {}
   }
   function save() { try { localStorage.setItem(LS, JSON.stringify({ set, stats, S, disp, maskGames })); } catch (e) {} }
@@ -103,7 +103,7 @@
   function teamName(t) { const n = S.names; return S.dbl ? (t === 0 ? n[0] + ' / ' + n[1] : n[2] + ' / ' + n[3]) : n[t]; }
   function renderBug() {
     if (!S) { $('bug').innerHTML = ''; return; }
-    const st = disp || S, masked = !!disp && set.hide, over = st.over;
+    const st = disp || S, masked = !!disp && !set.easy, over = st.over;
     const srv = over ? -1 : srvTeamOf(st);
     const ptsLabel = t => {
       if (over) return '';
@@ -127,7 +127,7 @@
     $('bug').innerHTML = h; $('bug').dataset.theme = set.theme;
     const b = $('bug').getBoundingClientRect();
     $('chip').style.top = (b.bottom + 6) + 'px';
-    $('chip').textContent = `★ ${stats.stars}   streak ${stats.streak}`;
+    $('chip').textContent = `★ ${stats.stars}   streak ${stats.streak}${set.easy ? '   · Easy mode' : ''}`;
   }
   function setBanner(big, small, color, ms) {
     banner = { big, small, color, until: ms ? clock + ms / 1000 : 0 };
@@ -387,7 +387,7 @@
     tg('tSfx', 'sfx', () => SFX.set('sfx', set.sfx));
     tg('tCrowd', 'crowd', () => SFX.set('crowd', set.crowd));
     tg('tVoice', 'voice', () => SFX.set('voice', set.voice));
-    tg('tHide', 'hide', renderBug);
+    tg('tEasy', 'easy', renderBug);
     SFX.set('sfx', set.sfx); SFX.set('crowd', set.crowd); SFX.set('voice', set.voice);
     $('newMatch').addEventListener('click', () => { closeDrawer(); newMatch(); renderRules(); });
     ['scPreset', 'scMode'].forEach(id => $(id).addEventListener('change', scPaint));
